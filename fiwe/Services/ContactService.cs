@@ -71,13 +71,10 @@ namespace fiwe.Services
                 return false;
             }
 
-            // Запись контакта в своём списке (если чат создан через «Добавить контакт»)
+            // Запись контакта в своём списке (если чат создан через «Добавить контакт») — одним запросом,
+            // без загрузки всего списка контактов
             var contactListId = await _userRepository.GetContactListIdAsync(userId);
-            var contacts = await _contactRepository.GetContactsByContactListIdAsync(contactListId);
-            foreach (var contact in contacts.Where(c => c.ChatId == chatObjectId && !c.IsDeleted))
-            {
-                await _contactRepository.DeleteContactAsync(contact);
-            }
+            await _contactRepository.DeleteContactsByChatAsync(contactListId, chatObjectId);
 
             await _messageRepository.HideChatForUserAsync(userId, chatObjectId);
             return true;

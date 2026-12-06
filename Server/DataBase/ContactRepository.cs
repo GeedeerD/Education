@@ -68,6 +68,13 @@ namespace DataBase
             await _contacts.FindOneAndUpdateAsync(x => x.Id == contact.Id && x.ContactListId == contact.ContactListId, delete);
         }
 
+        public async Task DeleteContactsByChatAsync(ObjectId contactListId, ObjectId chatId)
+        {
+            var delete = Builders<ContactDto>.Update
+                .Set(u => u.IsDeleted, true);
+            await _contacts.UpdateManyAsync(x => x.ContactListId == contactListId && x.ChatId == chatId && x.IsDeleted == false, delete);
+        }
+
         public async Task<IEnumerable<ContactDto>> GetContactsByContactListIdAsync(ObjectId contactListId)
         {
             var contacts = await _contacts.FindAsync(x => x.ContactListId == contactListId && x.IsDeleted == false);
