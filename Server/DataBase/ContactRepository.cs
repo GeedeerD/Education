@@ -51,8 +51,10 @@ namespace DataBase
             var existingContact = await _contacts.Find(x=>x.UserId == contact.UserId && x.ContactListId == contact.ContactListId && x.ChatId == contact.ChatId).FirstOrDefaultAsync();
             if (existingContact != null)
             {
+                // Повторное добавление удалённого контакта восстанавливает его
                 var update = Builders<ContactDto>.Update
-                        .Set(u => u.Name, contact.Name);
+                        .Set(u => u.Name, contact.Name)
+                        .Set(u => u.IsDeleted, false);
                 await _contacts.FindOneAndUpdateAsync(x => x.Id == existingContact.Id, update);
                 contact.Id = existingContact.Id;
                 return;
