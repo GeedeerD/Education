@@ -136,6 +136,48 @@ namespace Tests
             Assert.That(duplicate.Id, Is.EqualTo(contact.Id));
         }
 
+        [Test]
+        public async Task DeleteContactsByChat_ByContactListAndChat_ShouldDeleteOnlyThisChatContact()
+        {
+            // Arrange
+            var contactListId = ObjectId.GenerateNewId();
+            var chatId = ObjectId.GenerateNewId();
+            var contact = new ContactDto { Name = "Deleted", UserId = ObjectId.GenerateNewId(), ContactListId = contactListId, ChatId = chatId };
+            var otherChatContact = new ContactDto { Name = "Other chat", UserId = ObjectId.GenerateNewId(), ContactListId = contactListId, ChatId = ObjectId.GenerateNewId() };
+            // Контакт собеседника: тот же чат, но в его собственном списке контактов
+            var otherListContact = new ContactDto { Name = "Other list", UserId = ObjectId.GenerateNewId(), ContactListId = ObjectId.GenerateNewId(), ChatId = chatId };
+            await _repo.CreateContactAsync(contact);
+            await _repo.CreateContactAsync(otherChatContact);
+            await _repo.CreateContactAsync(otherListContact);
+
+            // Action
+            await _repo.DeleteContactsByChatAsync(contactListId, chatId);
+
+            // Assert
+            Assert.That(await _repo.GetContactByObjectIdAsync(contactListId, contact.Id), Is.Null);
+            Assert.That(await _repo.GetContactByObjectIdAsync(contactListId, otherChatContact.Id), Is.Not.Null);
+            Assert.That(await _repo.GetContactByObjectIdAsync(otherListContact.ContactListId, otherListContact.Id), Is.Not.Null);
+        }
+
+        [Test]
+        public async Task CreateContactAsync_WhenContactWasDeleted_ShouldRestoreContact()
+        {
+            // Arrange
+            var contact = new ContactDto { Name = "Test", UserId = ObjectId.GenerateNewId(), ContactListId = ObjectId.GenerateNewId(), ChatId = ObjectId.GenerateNewId() };
+            await _repo.CreateContactAsync(contact);
+            await _repo.DeleteContactsByChatAsync(contact.ContactListId, contact.ChatId);
+            var addedAgain = new ContactDto { Name = "Added again", UserId = contact.UserId, ContactListId = contact.ContactListId, ChatId = contact.ChatId };
+
+            // Action
+            await _repo.CreateContactAsync(addedAgain);
+
+            // Assert
+            var restored = await _repo.GetContactByObjectIdAsync(contact.ContactListId, contact.Id);
+            Assert.That(addedAgain.Id, Is.EqualTo(contact.Id));
+            Assert.That(restored, Is.Not.Null);
+            Assert.That(restored.Name, Is.EqualTo(addedAgain.Name));
+        }
+
         [OneTimeTearDown]
         public void OneTimeTearDown()
         {

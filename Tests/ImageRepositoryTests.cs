@@ -120,6 +120,47 @@ namespace Tests
             Assert.That(result, Is.Null);
         }
 
+        [Test]
+        public async Task IsUploadedBy_ByOwner_ShouldReturnTrue()
+        {
+            // Arrange
+            var image = CreateImage();
+            var imageId = await _repo.SaveImageAsync(image);
+
+            // Action
+            var result = await _repo.IsUploadedByAsync(imageId, image.UploadedByUserObjectId);
+
+            // Assert
+            Assert.That(result, Is.True);
+        }
+
+        [Test]
+        public async Task IsUploadedBy_ByAnotherUser_ShouldReturnFalse()
+        {
+            // Arrange
+            var imageId = await _repo.SaveImageAsync(CreateImage());
+
+            // Action
+            var result = await _repo.IsUploadedByAsync(imageId, ObjectId.GenerateNewId());
+
+            // Assert
+            Assert.That(result, Is.False);
+        }
+
+        [Test]
+        public async Task IsUploadedBy_ByNotExistingImage_ShouldReturnFalse()
+        {
+            // Arrange
+            var image = CreateImage();
+            await _repo.SaveImageAsync(image);
+
+            // Action
+            var result = await _repo.IsUploadedByAsync(ObjectId.GenerateNewId(), image.UploadedByUserObjectId);
+
+            // Assert
+            Assert.That(result, Is.False);
+        }
+
         [OneTimeTearDown]
         public void OneTimeTearDown()
         {

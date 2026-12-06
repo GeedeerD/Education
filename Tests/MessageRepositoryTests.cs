@@ -14,6 +14,7 @@ namespace Tests
         private MongoDbRunner _runner;
         private MongoClient _client;
         private MessageRepository _repo;
+        private IMongoDatabase _database;
 
         [OneTimeSetUp]
         public void OneTimeSetUp()
@@ -26,8 +27,16 @@ namespace Tests
         public void SetUp()
         {
             // Один mongod на класс, но своя база на каждый тест
-            var database = _client.GetDatabase($"test-db-{Guid.NewGuid():N}");
-            _repo = new MessageRepository(database);
+            _database = _client.GetDatabase($"test-db-{Guid.NewGuid():N}");
+            _repo = new MessageRepository(_database);
+        }
+
+        /// <summary>Делает чат похожим на созданный до появления HiddenForUserObjectIds: поля в документе нет.</summary>
+        private async Task RemoveHiddenFieldAsync(ObjectId chatId)
+        {
+            await _database.GetCollection<BsonDocument>("Chats").UpdateOneAsync(
+                Builders<BsonDocument>.Filter.Eq("_id", chatId),
+                Builders<BsonDocument>.Update.Unset(nameof(ChatModelDto.HiddenForUserObjectIds)));
         }
 
         [Test]
@@ -248,6 +257,117 @@ namespace Tests
             // Assert
             Assert.That(dialogMessages, Is.Empty);
             Assert.That(noteMessages, Is.Not.Empty);
+        }
+
+        [Test]
+        public async Task HideChatForUser_ByParticipant_ShouldHideChatOnlyForThisUser()
+        {
+            // Arrange
+            var userId = ObjectId.GenerateNewId();
+            var contactUserId = ObjectId.GenerateNewId();
+            var chat = new ChatModelDto() { UserObjectIds = [userId, contactUserId] };
+            await _repo.CreateChatAsync(userId, chat);
+
+            // Action
+            await _repo.HideChatForUserAsync(userId, chat.ObjectId);
+
+            // Assert
+            var userChats = await _repo.GetChatsAsync(userId);
+            var contactChats = await _repo.GetChatsAsync(contactUserId);
+            Assert.That(userChats.Select(x => x.ObjectId), Does.Not.Contain(chat.ObjectId));
+            Assert.That(contactChats.Select(x => x.ObjectId), Does.Contain(chat.ObjectId));
+        }
+
+        [Test]
+        public async Task HideChatForUser_WhenUserNotInChat_ShouldNotChangeChat()
+        {
+            // Arrange
+            var userId = ObjectId.GenerateNewId();
+            var chat = new ChatModelDto() { UserObjectIds = [userId, ObjectId.GenerateNewId()] };
+            await _repo.CreateChatAsync(userId, chat);
+
+            // Action
+            await _repo.HideChatForUserAsync(ObjectId.GenerateNewId(), chat.ObjectId);
+
+            // Assert
+            var result = await _repo.GetChatAsync(chat.ObjectId);
+            Assert.That(result.HiddenForUserObjectIds, Is.Empty);
+        }
+
+        [Test]
+        public async Task SendMessage_ToHiddenChat_ShouldReturnChatToList()
+        {
+            // Arrange
+            var userId = ObjectId.GenerateNewId();
+            var contactUserId = ObjectId.GenerateNewId();
+            var chat = new ChatModelDto() { UserObjectIds = [userId, contactUserId] };
+            await _repo.CreateChatAsync(userId, chat);
+            await _repo.HideChatForUserAsync(userId, chat.ObjectId);
+
+            // Action — собеседник пишет снова
+            await _repo.SendMessageAsync(new MessageModelDto() { FromUserObjectId = contactUserId, ChatId = chat.ObjectId, MessageBody = "Hi again" });
+
+            // Assert
+            var userChats = await _repo.GetChatsAsync(userId);
+            Assert.That(userChats.Select(x => x.ObjectId), Does.Contain(chat.ObjectId));
+        }
+
+        [Test]
+        public async Task CreateChatAsync_WhenChatWasHidden_ShouldReturnSameChatToList()
+        {
+            // Arrange
+            var userId = ObjectId.GenerateNewId();
+            var contactUserId = ObjectId.GenerateNewId();
+            var chat = new ChatModelDto() { UserObjectIds = [userId, contactUserId] };
+            await _repo.CreateChatAsync(userId, chat);
+            await _repo.HideChatForUserAsync(userId, chat.ObjectId);
+            var chatAgain = new ChatModelDto() { UserObjectIds = [userId, contactUserId] };
+
+            // Action — контакт добавили снова
+            await _repo.CreateChatAsync(userId, chatAgain);
+
+            // Assert
+            var userChats = await _repo.GetChatsAsync(userId);
+            Assert.That(chatAgain.ObjectId, Is.EqualTo(chat.ObjectId));
+            Assert.That(userChats.Select(x => x.ObjectId), Does.Contain(chat.ObjectId));
+        }
+
+        [Test]
+        public async Task GetChats_WhenChatHasNoHiddenField_ShouldReturnChatAndAllowHiding()
+        {
+            // Arrange
+            var userId = ObjectId.GenerateNewId();
+            var chat = new ChatModelDto() { UserObjectIds = [userId, ObjectId.GenerateNewId()] };
+            await _repo.CreateChatAsync(userId, chat);
+            await RemoveHiddenFieldAsync(chat.ObjectId);
+
+            // Action
+            var chatsBeforeHide = await _repo.GetChatsAsync(userId);
+            await _repo.HideChatForUserAsync(userId, chat.ObjectId);
+            var chatsAfterHide = await _repo.GetChatsAsync(userId);
+
+            // Assert
+            Assert.That(chatsBeforeHide.Select(x => x.ObjectId), Does.Contain(chat.ObjectId));
+            Assert.That(chatsAfterHide.Select(x => x.ObjectId), Does.Not.Contain(chat.ObjectId));
+        }
+
+        [Test]
+        public async Task CreateChatAsync_WhenExistingChatHasNoHiddenField_ShouldUseExistingChat()
+        {
+            // Arrange
+            var userId = ObjectId.GenerateNewId();
+            var contactUserId = ObjectId.GenerateNewId();
+            var chat = new ChatModelDto() { UserObjectIds = [userId, contactUserId] };
+            await _repo.CreateChatAsync(userId, chat);
+            await RemoveHiddenFieldAsync(chat.ObjectId);
+            var chatAgain = new ChatModelDto() { UserObjectIds = [userId, contactUserId] };
+
+            // Action — $pull по отсутствующему полю не должен падать
+            await _repo.CreateChatAsync(userId, chatAgain);
+
+            // Assert
+            Assert.That(chatAgain.ObjectId, Is.EqualTo(chat.ObjectId));
+            Assert.That((await _repo.GetChatsAsync(userId)).Select(x => x.ObjectId), Does.Contain(chat.ObjectId));
         }
 
         [OneTimeTearDown]

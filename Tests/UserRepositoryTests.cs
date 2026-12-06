@@ -1,6 +1,7 @@
 ﻿using DataBase;
 using DataBase.Models;
 using Mongo2Go;
+using MongoDB.Bson;
 using MongoDB.Driver;
 using NUnit.Framework;
 
@@ -144,6 +145,88 @@ namespace Tests
         {
             Assert.ThrowsAsync(Is.InstanceOf<ArgumentException>(),
                 () => _repo.CreateUserAsync("test34@mail.com", "test", publicUserName!));
+        }
+
+        [Test]
+        public async Task SetAvatarUrl_ForNewUser_ShouldReturnAvatarUrl()
+        {
+            // Arrange — у пользователя из CreateUserAsync поле AvatarUrls в базе равно null
+            var userId = await _repo.CreateUserAsync("test34@mail.com", "test", "test-public-name");
+            const string avatarUrl = "Images/avatar1/Download";
+
+            // Action
+            await _repo.SetAvatarUrlAsync(userId, avatarUrl);
+
+            // Assert
+            Assert.That(await _repo.GetAvatarUrlAsync(userId), Is.EqualTo(avatarUrl));
+        }
+
+        [Test]
+        public async Task SetAvatarUrl_Twice_ShouldReturnLastAvatarUrl()
+        {
+            // Arrange
+            var userId = await _repo.CreateUserAsync("test34@mail.com", "test", "test-public-name");
+            await _repo.SetAvatarUrlAsync(userId, "Images/avatar1/Download");
+
+            // Action
+            await _repo.SetAvatarUrlAsync(userId, "Images/avatar2/Download");
+
+            // Assert
+            Assert.That(await _repo.GetAvatarUrlAsync(userId), Is.EqualTo("Images/avatar2/Download"));
+        }
+
+        [Test]
+        public async Task SetAvatarUrl_ToNull_ShouldRemoveAvatar()
+        {
+            // Arrange
+            var userId = await _repo.CreateUserAsync("test34@mail.com", "test", "test-public-name");
+            await _repo.SetAvatarUrlAsync(userId, "Images/avatar1/Download");
+
+            // Action
+            await _repo.SetAvatarUrlAsync(userId, null);
+
+            // Assert
+            Assert.That(await _repo.GetAvatarUrlAsync(userId), Is.Null);
+        }
+
+        [Test]
+        public async Task GetAvatarUrl_ByNotExistingUser_ShouldReturnNull()
+        {
+            // Action
+            var result = await _repo.GetAvatarUrlAsync(ObjectId.GenerateNewId());
+
+            // Assert
+            Assert.That(result, Is.Null);
+        }
+
+        [Test]
+        public async Task GetUserSummaries_ByUserIds_ShouldReturnPublicNamesAndAvatars()
+        {
+            // Arrange
+            var withAvatarId = await _repo.CreateUserAsync("user1@mail.com", "test", "With avatar");
+            var withoutAvatarId = await _repo.CreateUserAsync("user2@mail.com", "test", "Without avatar");
+            await _repo.CreateUserAsync("user3@mail.com", "test", "Not requested");
+            await _repo.SetAvatarUrlAsync(withAvatarId, "Images/avatar1/Download");
+
+            // Action — один id повторяется, ещё одного пользователя нет в базе
+            var result = await _repo.GetUserSummariesAsync([withAvatarId, withoutAvatarId, withAvatarId, ObjectId.GenerateNewId()]);
+
+            // Assert
+            Assert.That(result.Keys, Is.EquivalentTo(new[] { withAvatarId, withoutAvatarId }));
+            Assert.That(result[withAvatarId].PublicUserName, Is.EqualTo("With avatar"));
+            Assert.That(result[withAvatarId].AvatarUrl, Is.EqualTo("Images/avatar1/Download"));
+            Assert.That(result[withoutAvatarId].PublicUserName, Is.EqualTo("Without avatar"));
+            Assert.That(result[withoutAvatarId].AvatarUrl, Is.Null);
+        }
+
+        [Test]
+        public async Task GetUserSummaries_ByEmptyUserIds_ShouldReturnEmpty()
+        {
+            // Action
+            var result = await _repo.GetUserSummariesAsync([]);
+
+            // Assert
+            Assert.That(result, Is.Empty);
         }
 
         [OneTimeTearDown]
