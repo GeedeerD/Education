@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Avalonia;
 using Avalonia.Media.Imaging;
 using FiweClient.Services.Api;
+using SkiaSharp;
 
 namespace FiweClient.Services.Avatars;
 
@@ -59,12 +60,20 @@ public class AvatarService : IAvatarService
     /// <summary>
     /// Обрезает фото по центру до квадрата и уменьшает до <see cref="AvatarSize"/>×<see cref="AvatarSize"/> PNG.
     /// Так на сервер уходит ~100 КБ вместо многомегабайтного снимка с камеры.
+    /// Учитывает поворот из EXIF: Avalonia его не применяет, и снимки с телефона иначе ложились бы на бок.
     /// Вызывать из UI-потока (рисование через RenderTargetBitmap).
     /// </summary>
     public static (byte[] Png, Bitmap Preview) PrepareForUpload(byte[] sourceImage)
     {
+        var (width, height, origin) = ReadImageInfo(sourceImage);
+
+        // Сразу декодируем уменьшенную копию (короткая сторона ≈ AvatarSize): снимок с камеры
+        // целиком — это десятки мегабайт в памяти и заметная пауза UI-потока
         using var input = new MemoryStream(sourceImage);
-        using var original = new Bitmap(input);
+        var shortSide = Math.Min(width, height);
+        using var original = shortSide > AvatarSize
+            ? Bitmap.DecodeToWidth(input, (int)Math.Ceiling((double)width * AvatarSize / shortSide), BitmapInterpolationMode.HighQuality)
+            : new Bitmap(input);
 
         var side = Math.Min(original.Size.Width, original.Size.Height);
         var sourceRect = new Rect(
@@ -75,10 +84,44 @@ public class AvatarService : IAvatarService
 
         var target = new RenderTargetBitmap(new PixelSize(AvatarSize, AvatarSize), new Vector(96, 96));
         using (var context = target.CreateDrawingContext())
+        // Центральный квадрат при повороте остаётся центральным, поэтому режем как есть, а поворачиваем при рисовании
+        using (context.PushTransform(GetOrientationTransform(origin, AvatarSize)))
             context.DrawImage(original, sourceRect, new Rect(0, 0, AvatarSize, AvatarSize));
 
         using var output = new MemoryStream();
         target.Save(output);
         return (output.ToArray(), target);
+    }
+
+    /// <summary>Размер снимка в файле и ориентация из EXIF; (0, 0) — формат не распознан, декодируем как есть.</summary>
+    private static (int Width, int Height, SKEncodedOrigin Origin) ReadImageInfo(byte[] image)
+    {
+        using var data = SKData.CreateCopy(image);
+        using var codec = SKCodec.Create(data);
+        return codec is null
+            ? (0, 0, SKEncodedOrigin.TopLeft)
+            : (codec.Info.Width, codec.Info.Height, codec.EncodedOrigin);
+    }
+
+    /// <summary>
+    /// Поворот/отражение вокруг центра квадрата со стороной <paramref name="side"/>, которое ставит снимок
+    /// так, как его показывают просмотрщики. Матрицы Avalonia применяются слева направо: A * B — сначала A, потом B.
+    /// </summary>
+    private static Matrix GetOrientationTransform(SKEncodedOrigin origin, double side)
+    {
+        var turn = origin switch
+        {
+            SKEncodedOrigin.TopRight => Matrix.CreateScale(-1, 1),                                           // отражение по горизонтали
+            SKEncodedOrigin.BottomRight => Matrix.CreateRotation(Math.PI),                                  // 180°
+            SKEncodedOrigin.BottomLeft => Matrix.CreateScale(1, -1),                                         // отражение по вертикали
+            SKEncodedOrigin.LeftTop => Matrix.CreateRotation(Math.PI / 2) * Matrix.CreateScale(-1, 1),       // транспонирование
+            SKEncodedOrigin.RightTop => Matrix.CreateRotation(Math.PI / 2),                                 // 90° по часовой (обычный «портрет» с камеры)
+            SKEncodedOrigin.RightBottom => Matrix.CreateRotation(Math.PI / 2) * Matrix.CreateScale(1, -1),   // поперечное отражение
+            SKEncodedOrigin.LeftBottom => Matrix.CreateRotation(-Math.PI / 2),                              // 90° против часовой
+            _ => Matrix.Identity,
+        };
+
+        var center = side / 2;
+        return Matrix.CreateTranslation(-center, -center) * turn * Matrix.CreateTranslation(center, center);
     }
 }

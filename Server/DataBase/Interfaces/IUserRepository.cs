@@ -21,5 +21,8 @@ namespace DataBase.Interfaces
 
         /// <summary>Текущий аватар пользователя (последний из AvatarUrls) или null.</summary>
         Task<string?> GetAvatarUrlAsync(ObjectId userId);
+
+        /// <summary>Публичные имена и аватары нескольких пользователей одним запросом. Ненайденных в словаре нет.</summary>
+        Task<IReadOnlyDictionary<ObjectId, UserSearchResultDto>> GetUserSummariesAsync(IEnumerable<ObjectId> userIds);
     }
 }

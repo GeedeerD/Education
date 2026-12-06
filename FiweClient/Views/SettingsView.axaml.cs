@@ -21,20 +21,33 @@ public partial class SettingsView : UserControl
         if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage)
             return;
 
-        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+        byte[] image;
+        try
         {
-            Title = "Выберите фото профиля",
-            AllowMultiple = false,
-            FileTypeFilter = [FilePickerFileTypes.ImageAll],
-        });
+            var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Выберите фото профиля",
+                AllowMultiple = false,
+                FileTypeFilter = [FilePickerFileTypes.ImageAll],
+            });
 
-        if (files.Count == 0)
+            if (files.Count == 0)
+                return;
+
+            await using var stream = await files[0].OpenReadAsync();
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            image = ms.ToArray();
+        }
+        catch (Exception ex)
+        {
+            // async void: необработанное исключение здесь уронило бы приложение
+            // (на телефоне файл бывает недоступен — например, фото из облака ещё не скачано)
+            vm.SuccessMessage = null;
+            vm.ErrorMessage = $"Не удалось открыть фото: {ex.Message}";
             return;
+        }
 
-        await using var stream = await files[0].OpenReadAsync();
-        using var ms = new MemoryStream();
-        await stream.CopyToAsync(ms);
-
-        await vm.ChangeAvatarAsync(ms.ToArray());
+        await vm.ChangeAvatarAsync(image);
     }
 }

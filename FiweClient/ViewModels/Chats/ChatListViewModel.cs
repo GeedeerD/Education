@@ -513,8 +513,12 @@ public partial class ChatListViewModel : ObservableObject
                 CloseChat();
             _allChats.Remove(chat);
 
-            // Из папок тоже убираем — иначе вернувшийся чат «магически» окажется в старых папках
-            if (UserFolders.Any(f => f.Model!.ChatIds.Remove(chat.ChatId)))
+            // Из папок тоже убираем — иначе вернувшийся чат «магически» окажется в старых папках.
+            // Не через Any: он остановится на первой папке, а чат может лежать в нескольких
+            var removedFromFolders = false;
+            foreach (var folder in UserFolders)
+                removedFromFolders |= folder.Model!.ChatIds.Remove(chat.ChatId);
+            if (removedFromFolders)
                 await SaveFoldersAsync();
 
             ApplyFilter();

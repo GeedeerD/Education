@@ -67,8 +67,7 @@ namespace fiwe.Services
                 return false;
             }
 
-            var image = await _imageRepository.GetImageByIdAsync(imageObjectId);
-            return image != null && image.UploadedByUserObjectId == userObjectId;
+            return await _imageRepository.IsUploadedByAsync(imageObjectId, userObjectId);
         }
     }
 }

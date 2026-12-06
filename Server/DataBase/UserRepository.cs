@@ -150,5 +150,17 @@ namespace DataBase
             var user = await _users.Find(u => u.Id == userId).FirstOrDefaultAsync();
             return user?.AvatarUrls?.LastOrDefault(a => !string.IsNullOrEmpty(a));
         }
+
+        public async Task<IReadOnlyDictionary<ObjectId, UserSearchResultDto>> GetUserSummariesAsync(IEnumerable<ObjectId> userIds)
+        {
+            var ids = userIds.Distinct().ToList();
+            if (ids.Count == 0)
+            {
+                return new Dictionary<ObjectId, UserSearchResultDto>();
+            }
+
+            var users = await _users.Find(u => ids.Contains(u.Id)).ToListAsync();
+            return users.ToDictionary(u => u.Id, UserSearchResultDto.WrapModel);
+        }
     }
 }
