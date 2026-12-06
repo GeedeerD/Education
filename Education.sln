@@ -51,6 +51,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FiweClient.App", "FiweClien
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FiweClient.Droid", "FiweClient.Droid\FiweClient.Droid.csproj", "{EFCEB731-7C74-5DE6-46CA-1565B0AD4ABE}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LINQ", "LINQ\LINQ.csproj", "{87D60FA5-EB55-4EB1-9C48-840BC18E6576}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -135,6 +137,10 @@ Global
 		{EFCEB731-7C74-5DE6-46CA-1565B0AD4ABE}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{EFCEB731-7C74-5DE6-46CA-1565B0AD4ABE}.Release|Any CPU.Build.0 = Release|Any CPU
 		{EFCEB731-7C74-5DE6-46CA-1565B0AD4ABE}.Release|Any CPU.Deploy.0 = Release|Any CPU
+		{87D60FA5-EB55-4EB1-9C48-840BC18E6576}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{87D60FA5-EB55-4EB1-9C48-840BC18E6576}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{87D60FA5-EB55-4EB1-9C48-840BC18E6576}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{87D60FA5-EB55-4EB1-9C48-840BC18E6576}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -149,6 +155,7 @@ Global
 		{98693E2A-AA03-4390-BD49-24A34BD6556F} = {070D52D0-1312-483E-94FE-169A635D651D}
 		{E41F37D0-A58B-4EDA-83F6-7396D97CF2DB} = {070D52D0-1312-483E-94FE-169A635D651D}
 		{86F68158-E536-4312-8522-57BF277E6ECA} = {070D52D0-1312-483E-94FE-169A635D651D}
+		{87D60FA5-EB55-4EB1-9C48-840BC18E6576} = {92F9F290-66A0-4D3B-A626-7D8B814D225C}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {731CB3B0-5A9A-4BBE-88B2-7DFD8D2627E0}
