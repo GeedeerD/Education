@@ -33,5 +33,14 @@ namespace DataBase
         {
             return await _images.Find(x => x.ObjectId == imageId).FirstOrDefaultAsync();
         }
+
+        public async Task<bool> IsUploadedByAsync(ObjectId imageId, ObjectId userId)
+        {
+            // Считаем, а не читаем документ: в нём лежит сама картинка (до 10 МБ)
+            var count = await _images.CountDocumentsAsync(
+                x => x.ObjectId == imageId && x.UploadedByUserObjectId == userId,
+                new CountOptions { Limit = 1 });
+            return count > 0;
+        }
     }
 }

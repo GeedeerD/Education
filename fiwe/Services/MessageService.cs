@@ -33,22 +33,25 @@ namespace fiwe.Services
             var chats = await _messageRepository.GetChatsAsync(ObjectId.Parse(userId));
             var chatsFromDB = chats.Select(c => ChatViewModel.WrapModel(c, userId)).ToList();
 
-            foreach (var chat in chatsFromDB) 
+            // Собеседников всех чатов читаем одним запросом, а не по два запроса на каждый чат
+            var recipients = await _userRepository.GetUserSummariesAsync(
+                chatsFromDB.Select(c => ObjectId.Parse(c.RecipientId)).Where(id => id != ObjectId.Empty));
+
+            foreach (var chat in chatsFromDB)
             {
+                var recipient = ObjectId.Parse(chat.RecipientId);
+                recipients.TryGetValue(recipient, out var recipientInfo);
+
+                // Публичное имя собеседника нужно и для названия чата, и для «Скопировать публичное имя»
+                chat.RecipientPublicName = recipientInfo?.PublicUserName;
+
                 if (string.IsNullOrEmpty(chat.Name))
                 {
-                    var newChatName = string.Empty;
-                    var recipient = ObjectId.Parse(chat.RecipientId);
-                    if (recipient == ObjectId.Empty)
-                    {
-                        newChatName = "Notes";
-                    }
-                    else 
-                    {
-                        newChatName = await _userRepository.GetUserPublicNameByUserIdAsync(recipient);
-                    }
-                    chat.Name = newChatName;
+                    chat.Name = recipient == ObjectId.Empty ? "Notes" : chat.RecipientPublicName ?? string.Empty;
                 }
+
+                // Картинка диалога — аватар собеседника (у «Notes» собеседника нет — и аватара нет)
+                chat.PictureUrl = recipientInfo?.AvatarUrl;
             }
 
             return chatsFromDB;

@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Server\DataBase\DataBase.csproj" />
+    <ProjectReference Include="..\fiwe\fiwe.csproj" />
   </ItemGroup>
 
 </Project>
