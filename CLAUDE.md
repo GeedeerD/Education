@@ -8,6 +8,9 @@ This is a mixed repository containing:
 - **`FiweClient/`** — the main Avalonia cross-platform messenger app (desktop + Android)
 - **`FiweClient.Crypto/`** — E2EE cryptography library used by FiweClient
 - **`FiweClient.Droid/`** — Android entry-point project (thin wrapper over FiweClient.App)
+- **`fiwe/`** — ASP.NET Core API server the client talks to (controllers, services, SignalR hub)
+- **`Server/DataBase/`** — MongoDB repositories and DTOs used by the server
+- **`Tests/`** — NUnit tests for the server (see [Tests](#tests))
 - Various educational/exercise projects (`Enums/`, `DZ11/`, `sea-battle/`, etc.) — standalone C# console apps
 
 The primary active project is **FiweClient**, governed by `FiweClient/FiweClient.sln`.
@@ -26,9 +29,23 @@ dotnet build FiweClient.Droid/FiweClient.Droid.csproj -f net8.0-android
 
 # Build a specific educational project
 dotnet build <ProjectFolder>/<Project>.csproj
+
+# Run the server tests (starts an embedded MongoDB, no database setup needed)
+dotnet test Tests/Tests.csproj
 ```
 
-There are no automated tests in this repository.
+When building FiweClient from the CLI without the Android workload installed, restore fails with NETSDK1147;
+build only the desktop target instead: `dotnet build FiweClient/FiweClient.App.csproj -p:TargetFrameworks=net8.0`.
+
+## Tests
+
+`Tests/` (NUnit) covers the server only:
+- `*RepositoryTests.cs` — repositories from `Server/DataBase`
+- `*ServiceTests.cs`, `AvatarServicesTests.cs` — services from `fiwe/Services`, built on real repositories
+
+Each test class starts its own `mongod` via Mongo2Go and every test gets a fresh database, so tests use real
+MongoDB queries instead of mocks. Follow the existing Arrange / Action / Assert layout and
+`Method_Condition_ShouldResult` naming. FiweClient (the Avalonia app) has no tests.
 
 ## FiweClient Architecture
 
