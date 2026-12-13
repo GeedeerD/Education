@@ -56,9 +56,35 @@ namespace fiwe.Controllers
             }
 
             var sendMessageResult = await _messageService.SendMessageAsync(CurrentUserId, model);
-            await _hubContext.Clients.Group(model.ChatId).SendAsync("ReceiveMessage", model.ChatId, sendMessageResult.Recipients, sendMessageResult.MessageId);
+
+            // Всем подключениям получателей, а не только группе открытого чата (#56):
+            // счётчики непрочитанных обновляются и у чатов, которые сейчас не открыты
+            await _hubContext.Clients.Users(sendMessageResult.Recipients.ToList())
+                .SendAsync("ReceiveMessage", model.ChatId, sendMessageResult.Recipients, sendMessageResult.MessageId);
 
             return Ok(sendMessageResult.MessageId);
+        }
+
+        /// <summary>
+        /// Пользователь дочитал чат до этого сообщения (#56). Возвращает, сколько непрочитанных в чате осталось.
+        /// Все устройства пользователя получают «ChatRead» — прочитанное на одном устройстве гасит счётчики на остальных.
+        /// </summary>
+        [HttpPost, Route("{messageId}/MarkAsRead")]
+        public async Task<IActionResult> MarkAsReadAsync(string messageId)
+        {
+            if (string.IsNullOrEmpty(CurrentUserId))
+            {
+                return Unauthorized();
+            }
+
+            var result = await _messageService.MarkAsReadAsync(CurrentUserId, messageId);
+            if (result is not { } read)
+            {
+                return NotFound();
+            }
+
+            await _hubContext.Clients.User(CurrentUserId).SendAsync("ChatRead", read.ChatId, read.UnreadCount);
+            return Ok(read.UnreadCount);
         }
 
 

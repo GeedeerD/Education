@@ -15,7 +15,8 @@ public record ChatDto(
     DateTime LastActiveDateTime,
     string? LastMessagePreview,
     string? RecipientId,
-    string? RecipientPublicName = null   // публичное имя собеседника — для «Скопировать публичное имя»
+    string? RecipientPublicName = null,  // публичное имя собеседника — для «Скопировать публичное имя»
+    int UnreadCount = 0                  // непрочитанные сообщения (#56); старый сервер поле не присылает
 );
 
 // ── Messages ──────────────────────────────────────────────────────

@@ -9,11 +9,23 @@ namespace FiweClient.Services.Realtime;
 public interface IRealtimeService
 {
     /// <summary>Новое зашифрованное сообщение пришло в чат</summary>
-    event Action<string, IEnumerable<string>, string>? MessageReceived; // chatId, senderId, encryptedBody
+    event Action<string, IEnumerable<string>, string>? MessageReceived; // chatId, recipients, messageId
+
+    /// <summary>Чат прочитан на одном из устройств пользователя (#56): chatId и сколько непрочитанных в нём осталось.</summary>
+    event Action<string, int>? ChatRead;
+
+    /// <summary>Связь восстановилась после обрыва — события за время обрыва могли потеряться.</summary>
+    event Action? Reconnected;
 
     Task ConnectAsync(string token);
     Task DisconnectAsync();
     Task JoinChatAsync(string chatId);
+
+    /// <summary>
+    /// Поднимает соединение заново, если оно оборвалось насовсем (автопереподключение сдалось,
+    /// например пока телефон был в фоне). Возвращает true, если пришлось переподключаться.
+    /// </summary>
+    Task<bool> EnsureConnectedAsync();
 }
 
 public class SignalRService : IRealtimeService, IAsyncDisposable
@@ -22,6 +34,8 @@ public class SignalRService : IRealtimeService, IAsyncDisposable
     private readonly ISessionService _session;
 
     public event Action<string, IEnumerable<string>, string>? MessageReceived;
+    public event Action<string, int>? ChatRead;
+    public event Action? Reconnected;
 
     public SignalRService(ISessionService session)
     {
@@ -34,6 +48,10 @@ public class SignalRService : IRealtimeService, IAsyncDisposable
         if (_connection?.State == HubConnectionState.Connected)
             return;
 
+        // Старое соединение (оборванное или переподключающееся) закрываем:
+        // иначе оно может ожить, и каждое событие придёт дважды
+        await DisconnectAsync();
+
         _connection = new HubConnectionBuilder()
             .WithUrl("https://fiwe-api-dgabh9axgnhagqhg.italynorth-01.azurewebsites.net/chatHub", options =>
             {
@@ -45,20 +63,47 @@ public class SignalRService : IRealtimeService, IAsyncDisposable
             .Build();
 
         // Слушаем событие "ReceiveMessage" от сервера
-        // Сервер должен вызывать: Clients.Group(chatId).SendAsync("ReceiveMessage", chatId, senderId, encryptedBody)
+        // Сервер вызывает: Clients.Users(recipients).SendAsync("ReceiveMessage", chatId, recipients, messageId)
         _connection.On<string, IEnumerable<string>, string>("ReceiveMessage",
             (chatId, recipients, messageId) =>
             {
                 MessageReceived?.Invoke(chatId, recipients, messageId);
             });
 
+        // Чат прочитан (на этом или другом устройстве): Clients.User(userId).SendAsync("ChatRead", chatId, unreadCount)
+        _connection.On<string, int>("ChatRead",
+            (chatId, unreadCount) =>
+            {
+                ChatRead?.Invoke(chatId, unreadCount);
+            });
+
         _connection.Reconnected += async _ =>
         {
             // После переподключения — присоединяемся к своим чатам снова
             await RejoinChatsAsync();
+            Reconnected?.Invoke();
         };
 
         await _connection.StartAsync();
+    }
+
+    public async Task<bool> EnsureConnectedAsync()
+    {
+        // null — не входили или вышли из аккаунта; Connecting / Reconnecting — подключение уже идёт
+        var connection = _connection;
+        if (connection is null || connection.State != HubConnectionState.Disconnected)
+            return false;
+
+        try
+        {
+            await connection.StartAsync();
+            return true;
+        }
+        catch
+        {
+            // Нет сети или токен истёк — попробуем при следующей активации приложения
+            return false;
+        }
     }
 
     /// <summary>
@@ -73,8 +118,12 @@ public class SignalRService : IRealtimeService, IAsyncDisposable
 
     public async Task DisconnectAsync()
     {
-        if (_connection is not null)
-            await _connection.StopAsync();
+        // Обнуляем сразу: EnsureConnectedAsync не должен поднять соединение вышедшего пользователя,
+        // а ConnectAsync после входа под другим аккаунтом — переиспользовать соединение со старым токеном
+        var connection = _connection;
+        _connection = null;
+        if (connection is not null)
+            await connection.DisposeAsync();
     }
 
     private async Task RejoinChatsAsync()
@@ -83,9 +132,5 @@ public class SignalRService : IRealtimeService, IAsyncDisposable
         await Task.CompletedTask;
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        if (_connection is not null)
-            await _connection.DisposeAsync();
-    }
+    public async ValueTask DisposeAsync() => await DisconnectAsync();
 }

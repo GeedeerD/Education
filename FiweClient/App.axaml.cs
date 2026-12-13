@@ -2,6 +2,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using FiweClient.Crypto;
 using FiweClient.Services.Api;
+using FiweClient.Services.AppActivity;
 using FiweClient.Services.Avatars;
 using FiweClient.Services.Folders;
 using FiweClient.Services.Navigation;
@@ -50,6 +51,11 @@ public class App : Application
                 var nav = Services.GetRequiredService<INavigationService>();
                 nav.SetHost(mainWindow);
 
+                // Окно в фокусе — пользователь видит открытый чат (#56)
+                var activity = Services.GetRequiredService<IAppActivityService>();
+                mainWindow.Activated += (_, _) => activity.SetActive(true);
+                mainWindow.Deactivated += (_, _) => activity.SetActive(false);
+
                 desktop.MainWindow = mainWindow;
 
                 _ = TryAutoLoginAsync();
@@ -64,6 +70,20 @@ public class App : Application
                 var nav = Services.GetRequiredService<INavigationService>();
                 nav.SetHost(mainView);
                 singleView.MainView = mainView;
+
+                // Android: приложение свернули или вернули на экран (#56)
+                if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime lifetime)
+                {
+                    var activity = Services.GetRequiredService<IAppActivityService>();
+                    lifetime.Activated += (_, e) =>
+                    {
+                        if (e.Kind == ActivationKind.Background) activity.SetActive(true);
+                    };
+                    lifetime.Deactivated += (_, e) =>
+                    {
+                        if (e.Kind == ActivationKind.Background) activity.SetActive(false);
+                    };
+                }
                 _ = TryAutoLoginAsync();
             }
         }
@@ -159,6 +179,9 @@ public class App : Application
 
         // ── Настройки приложения ──────────────────────
         services.AddSingleton<IAppSettingsService, AppSettingsService>();
+
+        // ── Активно ли приложение (#56) ───────────────
+        services.AddSingleton<IAppActivityService, AppActivityService>();
 
         // ── Аватары (#42) ─────────────────────────────
         services.AddSingleton<IAvatarService, AvatarService>();

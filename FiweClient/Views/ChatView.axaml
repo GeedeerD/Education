@@ -84,7 +84,13 @@
 							Command="{Binding CloseCommand}"
 							ToolTip.Tip="К списку чатов"
 							Margin="0,0,4,0">
-						<PathIcon Data="{StaticResource IconBack}" />
+						<Panel>
+							<PathIcon Data="{StaticResource IconBack}" />
+							<!-- В других чатах есть непрочитанные (#56) — на телефоне список с ними сейчас не виден -->
+							<Ellipse Classes="unread-dot"
+									 Margin="0,-3,-5,0"
+									 IsVisible="{Binding HasUnreadElsewhere}" />
+						</Panel>
 					</Button>
 
 					<ctl:AvatarView Grid.Column="1"

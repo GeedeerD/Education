@@ -12,6 +12,12 @@ public interface IMessageApiService
     Task<string?> SendMessageAsync(string chatId, string encryptedBody);
     Task RemoveOldMessagesAsync();
     Task DeleteMessagesAsync(IEnumerable<string> messageIds);
+
+    /// <summary>
+    /// Отметить чат прочитанным до этого сообщения включительно (#56).
+    /// Возвращает, сколько непрочитанных в чате осталось (больше нуля — после сообщения пришли новые).
+    /// </summary>
+    Task<int> MarkAsReadAsync(string messageId);
 }
 
 public class MessageApiService : BaseApiService, IMessageApiService
@@ -36,6 +42,9 @@ public class MessageApiService : BaseApiService, IMessageApiService
 
     public Task DeleteMessagesAsync(IEnumerable<string> messageIds)
         => PostAsync("Messages/DeleteMessages", new DeleteMessagesRequest(messageIds.ToList()));
+
+    public async Task<int> MarkAsReadAsync(string messageId)
+        => await PostAsync<int>($"Messages/{messageId}/MarkAsRead", new { });
 }
 
 // ── Images ────────────────────────────────────────────────────────

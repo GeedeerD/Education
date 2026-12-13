@@ -166,6 +166,44 @@ namespace DataBase
             }
         }
 
+        public async Task<ChatModelDto?> MarkChatAsReadAsync(ObjectId userId, ObjectId chatId, DateTime readUpTo)
+        {
+            // $max: отметка не уменьшается, даже если ответы на запросы с разных устройств придут не по порядку
+            var readMark = new StringFieldDefinition<ChatModelDto, DateTime>($"{nameof(ChatModelDto.LastReadAtByUser)}.{userId}");
+            return await _chats.FindOneAndUpdateAsync<ChatModelDto>(
+                x => x.ObjectId == chatId && x.UserObjectIds.Contains(userId),
+                Builders<ChatModelDto>.Update.Max(readMark, readUpTo),
+                new FindOneAndUpdateOptions<ChatModelDto> { ReturnDocument = ReturnDocument.After });
+        }
+
+        public async Task<Dictionary<ObjectId, int>> GetUnreadCountsAsync(ObjectId userId, IEnumerable<ChatModelDto> chats)
+        {
+            var filter = Builders<MessageModelDto>.Filter;
+            var userKey = userId.ToString();
+
+            // У каждого чата своя отметка прочтения — поэтому $or по чатам, но всё одним запросом
+            var unreadByChat = chats
+                .Select(chat => chat.LastReadAtByUser.TryGetValue(userKey, out var readUpTo)
+                    ? filter.Eq(m => m.ChatId, chat.ObjectId) & filter.Gt(m => m.SentAt, readUpTo)
+                    : filter.Eq(m => m.ChatId, chat.ObjectId))
+                .ToList();
+            if (unreadByChat.Count == 0)
+            {
+                return new Dictionary<ObjectId, int>();
+            }
+
+            var unread = filter.Or(unreadByChat)
+                & filter.Ne(m => m.FromUserObjectId, userId)
+                & filter.Ne(m => m.IsDeleted, true);
+
+            var counts = await _messages.Aggregate()
+                .Match(unread)
+                .Group(m => m.ChatId, g => new { ChatId = g.Key, Count = g.Count() })
+                .ToListAsync();
+
+            return counts.ToDictionary(x => x.ChatId, x => x.Count);
+        }
+
         public async Task DeleteMessagesAsync(ObjectId userId, IEnumerable<ObjectId> messageIds)
         {
             var ids = messageIds.ToList();

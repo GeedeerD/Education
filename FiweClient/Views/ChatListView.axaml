@@ -173,12 +173,22 @@
                                                IsVisible="{Binding LastMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                 </StackPanel>
 
-                                <TextBlock Grid.Column="2"
-                                           Text="{Binding TimeLabel}"
-                                           FontSize="11"
-                                           Foreground="{DynamicResource TextSecondaryBrush}"
-                                           Margin="8,4,0,0"
-                                           VerticalAlignment="Top" />
+                                <StackPanel Grid.Column="2"
+                                            Margin="8,4,0,0"
+                                            Spacing="6"
+                                            VerticalAlignment="Top">
+                                    <TextBlock Text="{Binding TimeLabel}"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               HorizontalAlignment="Right" />
+
+                                    <!-- Непрочитанные сообщения (#56) -->
+                                    <Border Classes="unread-badge"
+                                            HorizontalAlignment="Right"
+                                            IsVisible="{Binding HasUnread}">
+                                        <TextBlock Text="{Binding UnreadLabel}" />
+                                    </Border>
+                                </StackPanel>
                             </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>

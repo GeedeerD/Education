@@ -39,6 +39,34 @@ namespace Tests
                 Builders<BsonDocument>.Update.Unset(nameof(ChatModelDto.HiddenForUserObjectIds)));
         }
 
+        /// <summary>Делает чат похожим на созданный до появления отметок прочтения: поля LastReadAtByUser в документе нет.</summary>
+        private async Task RemoveReadMarksFieldAsync(ObjectId chatId)
+        {
+            await _database.GetCollection<BsonDocument>("Chats").UpdateOneAsync(
+                Builders<BsonDocument>.Filter.Eq("_id", chatId),
+                Builders<BsonDocument>.Update.Unset(nameof(ChatModelDto.LastReadAtByUser)));
+        }
+
+        private async Task<ChatModelDto> CreateDialogAsync(ObjectId userId, ObjectId contactUserId)
+        {
+            var chat = new ChatModelDto() { UserObjectIds = [userId, contactUserId] };
+            await _repo.CreateChatAsync(userId, chat);
+            return chat;
+        }
+
+        private async Task<MessageModelDto> SendAtAsync(ObjectId chatId, ObjectId fromUserId, DateTime sentAt)
+        {
+            var message = new MessageModelDto() { FromUserObjectId = fromUserId, ChatId = chatId, MessageBody = "Message", SentAt = sentAt };
+            await _repo.SendMessageAsync(message);
+            return message;
+        }
+
+        private async Task<int> GetUnreadCountAsync(ObjectId userId, ObjectId chatId)
+        {
+            var counts = await _repo.GetUnreadCountsAsync(userId, [await _repo.GetChatAsync(chatId)]);
+            return counts.GetValueOrDefault(chatId);
+        }
+
         [Test]
         public async Task CreateChatIfNotExists_ByNewChat_ShouldReturnChatId()
         {
@@ -368,6 +396,154 @@ namespace Tests
             // Assert
             Assert.That(chatAgain.ObjectId, Is.EqualTo(chat.ObjectId));
             Assert.That((await _repo.GetChatsAsync(userId)).Select(x => x.ObjectId), Does.Contain(chat.ObjectId));
+        }
+
+        [Test]
+        public async Task GetUnreadCounts_WhenNothingRead_ShouldCountOnlyNotDeletedMessagesFromOthers()
+        {
+            // Arrange — своё и удалённое сообщения непрочитанными не считаются
+            var userId = ObjectId.GenerateNewId();
+            var contactUserId = ObjectId.GenerateNewId();
+            var chat = await CreateDialogAsync(userId, contactUserId);
+            var now = DateTime.UtcNow;
+            await SendAtAsync(chat.ObjectId, contactUserId, now.AddMinutes(-3));
+            var deleted = await SendAtAsync(chat.ObjectId, contactUserId, now.AddMinutes(-2));
+            await SendAtAsync(chat.ObjectId, userId, now.AddMinutes(-1));
+            await SendAtAsync(chat.ObjectId, contactUserId, now);
+            await _repo.DeleteMessagesAsync(contactUserId, [deleted.ObjectId]);
+
+            // Action
+            var result = await _repo.GetUnreadCountsAsync(userId, await _repo.GetChatsAsync(userId));
+
+            // Assert
+            Assert.That(result[chat.ObjectId], Is.EqualTo(2));
+        }
+
+        [Test]
+        public async Task GetUnreadCounts_ForSeveralChats_ShouldCountEachChatAndSkipChatsWithoutUnread()
+        {
+            // Arrange
+            var userId = ObjectId.GenerateNewId();
+            var contact1Id = ObjectId.GenerateNewId();
+            var contact2Id = ObjectId.GenerateNewId();
+            var chat1 = await CreateDialogAsync(userId, contact1Id);
+            var chat2 = await CreateDialogAsync(userId, contact2Id);
+            var now = DateTime.UtcNow;
+            await SendAtAsync(chat1.ObjectId, contact1Id, now.AddMinutes(-2));
+            await SendAtAsync(chat1.ObjectId, contact1Id, now.AddMinutes(-1));
+            await SendAtAsync(chat2.ObjectId, userId, now);
+
+            // Action
+            var result = await _repo.GetUnreadCountsAsync(userId, await _repo.GetChatsAsync(userId));
+
+            // Assert
+            Assert.That(result[chat1.ObjectId], Is.EqualTo(2));
+            Assert.That(result.ContainsKey(chat2.ObjectId), Is.False);
+        }
+
+        [Test]
+        public async Task GetUnreadCounts_WithoutChats_ShouldReturnEmpty()
+        {
+            // Action
+            var result = await _repo.GetUnreadCountsAsync(ObjectId.GenerateNewId(), []);
+
+            // Assert
+            Assert.That(result, Is.Empty);
+        }
+
+        [Test]
+        public async Task MarkChatAsRead_UpToMessage_ShouldLeaveOnlyNewerMessagesUnread()
+        {
+            // Arrange
+            var userId = ObjectId.GenerateNewId();
+            var contactUserId = ObjectId.GenerateNewId();
+            var chat = await CreateDialogAsync(userId, contactUserId);
+            var now = DateTime.UtcNow;
+            await SendAtAsync(chat.ObjectId, contactUserId, now.AddMinutes(-3));
+            var lastRead = await SendAtAsync(chat.ObjectId, contactUserId, now.AddMinutes(-2));
+            await SendAtAsync(chat.ObjectId, contactUserId, now.AddMinutes(-1));
+
+            // Action
+            var result = await _repo.MarkChatAsReadAsync(userId, chat.ObjectId, lastRead.SentAt);
+
+            // Assert
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result!.LastReadAtByUser.ContainsKey(userId.ToString()), Is.True);
+            Assert.That(await GetUnreadCountAsync(userId, chat.ObjectId), Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task MarkChatAsRead_WithOlderMessage_ShouldNotMoveReadMarkBack()
+        {
+            // Arrange — запрос со старым сообщением пришёл позже запроса с новым (другое устройство)
+            var userId = ObjectId.GenerateNewId();
+            var contactUserId = ObjectId.GenerateNewId();
+            var chat = await CreateDialogAsync(userId, contactUserId);
+            var now = DateTime.UtcNow;
+            var older = await SendAtAsync(chat.ObjectId, contactUserId, now.AddMinutes(-2));
+            var newer = await SendAtAsync(chat.ObjectId, contactUserId, now.AddMinutes(-1));
+            await _repo.MarkChatAsReadAsync(userId, chat.ObjectId, newer.SentAt);
+
+            // Action
+            await _repo.MarkChatAsReadAsync(userId, chat.ObjectId, older.SentAt);
+
+            // Assert
+            Assert.That(await GetUnreadCountAsync(userId, chat.ObjectId), Is.EqualTo(0));
+        }
+
+        [Test]
+        public async Task MarkChatAsRead_ByOneUser_ShouldNotChangeUnreadOfOtherUser()
+        {
+            // Arrange
+            var userId = ObjectId.GenerateNewId();
+            var contactUserId = ObjectId.GenerateNewId();
+            var chat = await CreateDialogAsync(userId, contactUserId);
+            var now = DateTime.UtcNow;
+            await SendAtAsync(chat.ObjectId, userId, now.AddMinutes(-2));
+            var last = await SendAtAsync(chat.ObjectId, contactUserId, now.AddMinutes(-1));
+
+            // Action
+            await _repo.MarkChatAsReadAsync(userId, chat.ObjectId, last.SentAt);
+
+            // Assert
+            Assert.That(await GetUnreadCountAsync(userId, chat.ObjectId), Is.EqualTo(0));
+            Assert.That(await GetUnreadCountAsync(contactUserId, chat.ObjectId), Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task MarkChatAsRead_WhenUserNotInChat_ShouldReturnNullAndNotChangeChat()
+        {
+            // Arrange
+            var chat = await CreateDialogAsync(ObjectId.GenerateNewId(), ObjectId.GenerateNewId());
+
+            // Action
+            var result = await _repo.MarkChatAsReadAsync(ObjectId.GenerateNewId(), chat.ObjectId, DateTime.UtcNow);
+
+            // Assert
+            Assert.That(result, Is.Null);
+            Assert.That((await _repo.GetChatAsync(chat.ObjectId)).LastReadAtByUser, Is.Empty);
+        }
+
+        [Test]
+        public async Task MarkChatAsRead_WhenChatHasNoReadMarksField_ShouldCountAllAndThenMark()
+        {
+            // Arrange — чат создан до появления отметок прочтения
+            var userId = ObjectId.GenerateNewId();
+            var contactUserId = ObjectId.GenerateNewId();
+            var chat = await CreateDialogAsync(userId, contactUserId);
+            var now = DateTime.UtcNow;
+            var lastRead = await SendAtAsync(chat.ObjectId, contactUserId, now.AddMinutes(-2));
+            await SendAtAsync(chat.ObjectId, contactUserId, now.AddMinutes(-1));
+            await RemoveReadMarksFieldAsync(chat.ObjectId);
+
+            // Action
+            var unreadBeforeMark = await GetUnreadCountAsync(userId, chat.ObjectId);
+            await _repo.MarkChatAsReadAsync(userId, chat.ObjectId, lastRead.SentAt);
+            var unreadAfterMark = await GetUnreadCountAsync(userId, chat.ObjectId);
+
+            // Assert
+            Assert.That(unreadBeforeMark, Is.EqualTo(2));
+            Assert.That(unreadAfterMark, Is.EqualTo(1));
         }
 
         [OneTimeTearDown]
