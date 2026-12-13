@@ -4,8 +4,9 @@ using Microsoft.AspNetCore.SignalR;
 [Authorize]
 public class ChatHub : Hub
 {
-    // Клиент вызывает JoinChat при открытии чата
-    // Hub добавляет его в группу chatId
+    // События ReceiveMessage и ChatRead сервер шлёт всем подключениям пользователя (Clients.User),
+    // поэтому группы чатов для доставки больше не нужны. JoinChat/LeaveChat оставлены:
+    // клиенты вызывают JoinChat при открытии чата, и без метода старые версии получали бы ошибку.
     public async Task JoinChat(string chatId)
     {
         await Groups.AddToGroupAsync(Context.ConnectionId, chatId);

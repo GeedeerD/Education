@@ -16,6 +16,12 @@ namespace fiwe.Services
         Task<(string MessageId, IEnumerable<string> Recipients)> SendMessageAsync(string userId, MessageViewModel model);
         Task RemoveOldMessagesAsync(string userId);
         Task DeleteMessagesAsync(string userId, IEnumerable<string> messageIds);
+
+        /// <summary>
+        /// Пользователь дочитал чат до сообщения messageId (#56). Возвращает id чата и сколько в нём осталось
+        /// непрочитанных (больше нуля — после этого сообщения пришли новые); null — сообщения нет или чат чужой.
+        /// </summary>
+        Task<(string ChatId, int UnreadCount)?> MarkAsReadAsync(string userId, string messageId);
     }
     public class MessageService : IMessageService
     {
@@ -30,8 +36,10 @@ namespace fiwe.Services
 
         public async Task<IEnumerable<ChatViewModel>> GetChatsByUserIdAsync(string userId)
         {
-            var chats = await _messageRepository.GetChatsAsync(ObjectId.Parse(userId));
+            var userObjectId = ObjectId.Parse(userId);
+            var chats = (await _messageRepository.GetChatsAsync(userObjectId)).ToList();
             var chatsFromDB = chats.Select(c => ChatViewModel.WrapModel(c, userId)).ToList();
+            var unreadCounts = await _messageRepository.GetUnreadCountsAsync(userObjectId, chats);
 
             // Собеседников всех чатов читаем одним запросом, а не по два запроса на каждый чат
             var recipients = await _userRepository.GetUserSummariesAsync(
@@ -52,6 +60,8 @@ namespace fiwe.Services
 
                 // Картинка диалога — аватар собеседника (у «Notes» собеседника нет — и аватара нет)
                 chat.PictureUrl = recipientInfo?.AvatarUrl;
+
+                chat.UnreadCount = unreadCounts.GetValueOrDefault(ObjectId.Parse(chat.ChatId));
             }
 
             return chatsFromDB;
@@ -80,6 +90,27 @@ namespace fiwe.Services
 
         public Task DeleteMessagesAsync(string userId, IEnumerable<string> messageIds)
             => _messageRepository.DeleteMessagesAsync(ObjectId.Parse(userId), messageIds.Select(ObjectId.Parse));
+
+        public async Task<(string ChatId, int UnreadCount)?> MarkAsReadAsync(string userId, string messageId)
+        {
+            var userObjectId = ObjectId.Parse(userId);
+
+            // ReadMessageAsync отдаёт сообщение, только если пользователь участвует в его чате
+            var message = await _messageRepository.ReadMessageAsync(userObjectId, ObjectId.Parse(messageId));
+            if (message is null)
+            {
+                return null;
+            }
+
+            var chat = await _messageRepository.MarkChatAsReadAsync(userObjectId, message.ChatId, message.SentAt);
+            if (chat is null)
+            {
+                return null;
+            }
+
+            var unreadCounts = await _messageRepository.GetUnreadCountsAsync(userObjectId, [chat]);
+            return (chat.ObjectId.ToString(), unreadCounts.GetValueOrDefault(chat.ObjectId));
+        }
 
         public async Task<(string MessageId, IEnumerable<string> Recipients)> SendMessageAsync(string userId, MessageViewModel model)
         {

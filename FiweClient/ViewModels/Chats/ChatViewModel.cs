@@ -52,6 +52,13 @@ public partial class ChatViewModel : ObservableObject
 
     /// <summary>Аватар собеседника для шапки чата (#42); null — инициалы.</summary>
     [ObservableProperty] private Bitmap? _chatAvatar;
+
+    /// <summary>
+    /// Точка на кнопке «назад» (#56): в других чатах есть непрочитанные. Выставляет ChatListViewModel,
+    /// и только в узком режиме (телефон), где список чатов со счётчиками рядом не виден.
+    /// </summary>
+    [ObservableProperty] private bool _hasUnreadElsewhere;
+
     [ObservableProperty] private string _messageInput = "";
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private string? _errorMessage;
@@ -179,6 +186,12 @@ public partial class ChatViewModel : ObservableObject
     /// <summary>Вызывается, когда пользователь закрывает чат (кнопка «назад» в шапке).</summary>
     public event Action? CloseRequested;
 
+    /// <summary>История загружена и показана — список чатов отмечает чат прочитанным (#56).</summary>
+    public event Action? MessagesLoaded;
+
+    /// <summary>Id последнего показанного сообщения: до него чат отмечается прочитанным; null — сообщений нет.</summary>
+    public string? LastMessageId => Messages.LastOrDefault(m => !string.IsNullOrEmpty(m.MessageId))?.MessageId;
+
     [RelayCommand]
     private void Close() => CloseRequested?.Invoke();
 
@@ -190,6 +203,7 @@ public partial class ChatViewModel : ObservableObject
     {
         _realtime.MessageReceived -= OnMessageReceived;
         CloseRequested = null;
+        MessagesLoaded = null;
     }
 
     // ── Режим выделения ───────────────────────────────────────────
@@ -315,6 +329,8 @@ public partial class ChatViewModel : ObservableObject
                 Messages.Add(bubble);
                 LoadBubbleImages(bubble);
             }
+
+            MessagesLoaded?.Invoke();
         }
         catch (Exception ex)
         {
@@ -533,8 +549,7 @@ public partial class ChatViewModel : ObservableObject
 
     private async void OnMessageReceived(string chatId, IEnumerable<string> recipients, string messageId)
     {
-        // Только сообщения текущего чата: сервер шлёт в группу SignalR с id чата,
-        // а клиент состоит в группах всех открытых за сессию чатов
+        // Только сообщения текущего чата: сервер шлёт пользователю события из всех его чатов
         if (chatId != ChatId) return;
 
         // Своё сообщение уже добавлено локально — пропускаем

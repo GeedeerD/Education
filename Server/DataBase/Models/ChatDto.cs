@@ -19,6 +19,13 @@ namespace DataBase.Models
         /// а только скрывается из списка этих пользователей — до нового сообщения или повторного добавления.
         /// </summary>
         public List<ObjectId> HiddenForUserObjectIds { get; set; } = [];
+
+        /// <summary>
+        /// До какого места каждый участник дочитал чат (#56): ключ — ObjectId пользователя строкой,
+        /// значение — SentAt последнего прочитанного сообщения. Непрочитанные — чужие сообщения новее этой отметки;
+        /// если отметки нет (в том числе у чатов, созданных до появления поля), непрочитанными считаются все чужие.
+        /// </summary>
+        public Dictionary<string, DateTime> LastReadAtByUser { get; set; } = new();
     }
 
     public enum ChatType : byte

@@ -43,13 +43,17 @@ public partial class ShellViewModel : ObservableObject
     public bool IsContactsActive => ActiveTab == "contacts";
     public bool IsSettingsActive => ActiveTab == "settings";
 
+    /// <summary>Список чатов; боковая панель берёт из него маркер «есть непрочитанные» (#56).</summary>
+    public ChatListViewModel ChatList { get; }
+
     public ShellViewModel(
         INavigationService navigation,
         ISessionService session,
         ITokenStorage tokenStorage,
         IRealtimeService realtime,
         IUserApiService userApi,
-        IAvatarService avatars)
+        IAvatarService avatars,
+        ChatListViewModel chatList)
     {
         _navigation = navigation;
         _session = session;
@@ -57,6 +61,7 @@ public partial class ShellViewModel : ObservableObject
         _realtime = realtime;
         _userApi = userApi;
         _avatars = avatars;
+        ChatList = chatList;
 
         Username = session.Username ?? "";
     }
@@ -68,8 +73,7 @@ public partial class ShellViewModel : ObservableObject
     public void OpenChats()
     {
         ActiveTab = "chats";
-        var vm = App.Services.GetService(typeof(ChatListViewModel)) as ChatListViewModel;
-        CurrentContent = vm;
+        CurrentContent = ChatList;
     }
 
     /// <summary>
@@ -111,9 +115,8 @@ public partial class ShellViewModel : ObservableObject
     public void OpenChat(string chatId, string chatName, string? contactUserId = null)
     {
         ActiveTab = "chats";
-        if (App.Services.GetService(typeof(ChatListViewModel)) is not ChatListViewModel list) return;
-        CurrentContent = list;
-        list.OpenChat(chatId, chatName, contactUserId);
+        CurrentContent = ChatList;
+        ChatList.OpenChat(chatId, chatName, contactUserId);
     }
 
     /// <summary>
@@ -123,7 +126,7 @@ public partial class ShellViewModel : ObservableObject
     private async Task LogoutAsync()
     {
         // Закрываем открытый чат, чтобы он отписался от входящих сообщений
-        (App.Services.GetService(typeof(ChatListViewModel)) as ChatListViewModel)?.Reset();
+        ChatList.Reset();
 
         MyAvatar = null;
         await _realtime.DisconnectAsync();

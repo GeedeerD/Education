@@ -76,7 +76,7 @@ Two-level navigation:
 ### Service Lifetimes (registered in `ConfigureServices`)
 | Lifetime | Services |
 |----------|----------|
-| Singleton | `SessionService`, `TokenStorage`, `SignalRService`, `NavigationService`, `CryptoService`, `KeyStorageService`, `SharedSecretCache`, `ShellViewModel`, `ChatListViewModel`, `ContactListViewModel`, `MainWindowViewModel` |
+| Singleton | `SessionService`, `TokenStorage`, `SignalRService`, `AppActivityService`, `NavigationService`, `CryptoService`, `KeyStorageService`, `SharedSecretCache`, `ShellViewModel`, `ChatListViewModel`, `ContactListViewModel`, `MainWindowViewModel` |
 | Transient | `AuthApiService`, `MessageApiService`, `ContactApiService`, `UserApiService`, `LoginViewModel`, `RegisterViewModel`, `ChatViewModel`, `AddContactViewModel`, `SettingsViewModel` |
 
 ### Authentication & Session Flow
@@ -94,4 +94,9 @@ The encryption scheme (all in `FiweClient.Crypto`):
 - The server stores and transmits only encrypted ciphertext; plaintext never leaves the device
 
 ### SignalR Event Flow
-Server fires `ReceiveMessage(chatId, recipients[], messageId)`. `ChatViewModel` receives it via `IRealtimeService.MessageReceived` event, checks if `session.UserId` is in recipients, fetches the encrypted message body by `messageId`, decrypts, and posts to `Dispatcher.UIThread`.
+Server fires `ReceiveMessage(chatId, recipients[], messageId)` to every connection of each recipient (`Clients.Users`, not chat groups). `ChatViewModel` receives it via `IRealtimeService.MessageReceived` event, checks if `session.UserId` is in recipients, fetches the encrypted message body by `messageId`, decrypts, and posts to `Dispatcher.UIThread`.
+
+### Unread Messages (#56)
+- **Server**: `ChatModelDto.LastReadAtByUser` holds, per user, the `SentAt` of the last read message (updated with `$max`, so it never moves back). Unread = other users' non-deleted messages newer than that mark; `GetAllMyChats` returns `UnreadCount` per chat.
+- `POST Messages/{messageId}/MarkAsRead` marks the chat read up to that message and sends `ChatRead(chatId, unreadCount)` to all of the user's connections, so reading on one device clears counters on the others.
+- **Client**: `ChatListViewModel` owns unread state — per-chat badges, `HasUnreadMessages` (dot on the sidebar «Чаты» button), and `ChatViewModel.HasUnreadElsewhere` (dot on the back button in compact/phone layout). A chat is marked read only while the user actually sees it: chat open, chat list on screen, and the app active (`IAppActivityService`: window focus on desktop, `IActivatableLifetime` on Android). After a reconnect it reloads counters and the open chat, because events were missed.

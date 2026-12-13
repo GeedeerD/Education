@@ -56,7 +56,13 @@
                             Command="{Binding OpenChatsCommand}"
                             ToolTip.Tip="Чаты"
                             ToolTip.Placement="Right">
-                        <PathIcon Data="{StaticResource IconChatOutline}" />
+                        <Panel>
+                            <PathIcon Data="{StaticResource IconChatOutline}" />
+                            <!-- Есть непрочитанные (#56): общий маркер без числа -->
+                            <Ellipse Classes="unread-dot"
+                                     Margin="0,-3,-4,0"
+                                     IsVisible="{Binding ChatList.HasUnreadMessages}" />
+                        </Panel>
                     </Button>
 
                     <Button Classes="nav"

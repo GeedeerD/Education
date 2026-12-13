@@ -28,6 +28,8 @@ public partial class ChatListView : UserControl
         if (_vm is not null)
         {
             _vm.PropertyChanged += OnViewModelPropertyChanged;
+            if (VisualRoot is not null)
+                _vm.IsOnScreen = true;
             _vm.LoadChatsCommand.Execute(null);
         }
 
@@ -39,7 +41,10 @@ public partial class ChatListView : UserControl
     {
         base.OnDetachedFromVisualTree(e);
         if (_vm is not null)
+        {
             _vm.PropertyChanged -= OnViewModelPropertyChanged;
+            _vm.IsOnScreen = false; // ушли в Контакты / Настройки — открытый чат больше не виден
+        }
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -49,6 +54,7 @@ public partial class ChatListView : UserControl
         {
             _vm.PropertyChanged -= OnViewModelPropertyChanged;
             _vm.PropertyChanged += OnViewModelPropertyChanged;
+            _vm.IsOnScreen = true;
         }
         UpdateLayoutMode();
     }
@@ -178,6 +184,9 @@ public partial class ChatListView : UserControl
     {
         var compact = Bounds.Width > 0 && Bounds.Width < CompactWidth;
         var chatOpen = _vm?.HasActiveChat == true;
+
+        if (_vm is not null)
+            _vm.IsCompactLayout = compact;
 
         if (!compact)
         {

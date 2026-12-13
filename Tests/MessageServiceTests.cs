@@ -1,5 +1,6 @@
 using DataBase;
 using DataBase.Models;
+using fiwe.Models;
 using fiwe.Services;
 using Mongo2Go;
 using MongoDB.Bson;
@@ -116,6 +117,66 @@ namespace Tests
             // Assert
             Assert.That(result.Name, Is.EqualTo("Project"));
             Assert.That(result.RecipientPublicName, Is.EqualTo("Contact"));
+        }
+
+        [Test]
+        public async Task GetChatsByUserId_WithMessagesFromOthers_ShouldReturnUnreadCountForEachParticipant()
+        {
+            // Arrange
+            var userId = await _userRepository.CreateUserAsync("user@mail.com", "test", "User");
+            var contactUserId = await _userRepository.CreateUserAsync("contact@mail.com", "test", "Contact");
+            var chatId = (await CreateChatAsync(userId, contactUserId)).ToString();
+            await _service.SendMessageAsync(contactUserId.ToString(), new MessageViewModel { ChatId = chatId, MessageBody = "Hi" });
+            await _service.SendMessageAsync(contactUserId.ToString(), new MessageViewModel { ChatId = chatId, MessageBody = "Are you there?" });
+            await _service.SendMessageAsync(userId.ToString(), new MessageViewModel { ChatId = chatId, MessageBody = "Yes" });
+
+            // Action
+            var userChat = (await _service.GetChatsByUserIdAsync(userId.ToString())).Single();
+            var contactChat = (await _service.GetChatsByUserIdAsync(contactUserId.ToString())).Single();
+
+            // Assert
+            Assert.That(userChat.UnreadCount, Is.EqualTo(2));
+            Assert.That(contactChat.UnreadCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task MarkAsRead_UpToMessage_ShouldReturnChatAndRemainingUnreadCount()
+        {
+            // Arrange — время задаём явно: сообщения, отправленные подряд, могут попасть в одну миллисекунду
+            var userId = await _userRepository.CreateUserAsync("user@mail.com", "test", "User");
+            var contactUserId = await _userRepository.CreateUserAsync("contact@mail.com", "test", "Contact");
+            var chatId = await CreateChatAsync(userId, contactUserId);
+            var now = DateTime.UtcNow;
+            var lastRead = new MessageModelDto() { ChatId = chatId, FromUserObjectId = contactUserId, MessageBody = "1", SentAt = now.AddMinutes(-2) };
+            var newer = new MessageModelDto() { ChatId = chatId, FromUserObjectId = contactUserId, MessageBody = "2", SentAt = now.AddMinutes(-1) };
+            await _messageRepository.SendMessageAsync(lastRead);
+            await _messageRepository.SendMessageAsync(newer);
+
+            // Action
+            var result = await _service.MarkAsReadAsync(userId.ToString(), lastRead.ObjectId.ToString());
+
+            // Assert
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result!.Value.ChatId, Is.EqualTo(chatId.ToString()));
+            Assert.That(result.Value.UnreadCount, Is.EqualTo(1));
+            Assert.That((await _service.GetChatsByUserIdAsync(userId.ToString())).Single().UnreadCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task MarkAsRead_WhenUserNotInChat_ShouldReturnNull()
+        {
+            // Arrange
+            var userId = await _userRepository.CreateUserAsync("user@mail.com", "test", "User");
+            var contactUserId = await _userRepository.CreateUserAsync("contact@mail.com", "test", "Contact");
+            var strangerId = await _userRepository.CreateUserAsync("stranger@mail.com", "test", "Stranger");
+            var chatId = (await CreateChatAsync(userId, contactUserId)).ToString();
+            var sent = await _service.SendMessageAsync(contactUserId.ToString(), new MessageViewModel { ChatId = chatId, MessageBody = "Secret" });
+
+            // Action
+            var result = await _service.MarkAsReadAsync(strangerId.ToString(), sent.MessageId);
+
+            // Assert
+            Assert.That(result, Is.Null);
         }
 
         [OneTimeTearDown]

@@ -14,6 +14,9 @@ namespace fiwe.Models
         /// <summary>Публичное имя собеседника — им можно поделиться, чтобы другие нашли этого человека.</summary>
         public string? RecipientPublicName { get; set; }
 
+        /// <summary>Сколько в чате непрочитанных пользователем сообщений (#56).</summary>
+        public int UnreadCount { get; set; }
+
         public static ChatViewModel WrapModel(ChatModelDto modelDto, string userId) {
             return new ChatViewModel
             {

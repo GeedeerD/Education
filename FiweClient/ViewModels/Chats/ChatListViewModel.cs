@@ -1,11 +1,14 @@
 using System.Collections.ObjectModel;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FiweClient.Services.Api;
+using FiweClient.Services.AppActivity;
 using FiweClient.Services.Avatars;
 using FiweClient.Services.Folders;
 using FiweClient.Services.Navigation;
+using FiweClient.Services.Realtime;
 using FiweClient.Services.Session;
 using FiweClient.Services.Settings;
 
@@ -82,6 +85,14 @@ public partial class ChatPreviewViewModel : ObservableObject
     /// <summary>Скачанный аватар; пока null — в списке показываются инициалы.</summary>
     [ObservableProperty] private Bitmap? _avatar;
 
+    /// <summary>Непрочитанные сообщения в чате (#56); 0 — счётчик не показывается.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUnread), nameof(UnreadLabel))]
+    private int _unreadCount;
+
+    public bool HasUnread => UnreadCount > 0;
+    public string UnreadLabel => UnreadCount > 99 ? "99+" : UnreadCount.ToString();
+
     /// <summary>Сегодня — время, на этой неделе — день недели, раньше — дата.</summary>
     public string TimeLabel
     {
@@ -131,6 +142,8 @@ public partial class ChatListViewModel : ObservableObject
     private readonly IChatFolderService _folderService;
     private readonly ISessionService _session;
     private readonly IContactApiService _contactApi;
+    private readonly IRealtimeService _realtime;
+    private readonly IAppActivityService _activity;
 
     // Полный список с сервера; Chats — отфильтрованный поиском
     private List<ChatPreviewViewModel> _allChats = [];
@@ -175,7 +188,9 @@ public partial class ChatListViewModel : ObservableObject
         IAvatarService avatars,
         IChatFolderService folderService,
         ISessionService session,
-        IContactApiService contactApi)
+        IContactApiService contactApi,
+        IRealtimeService realtime,
+        IAppActivityService activity)
     {
         _messageApi = messageApi;
         _appSettings = appSettings;
@@ -183,9 +198,17 @@ public partial class ChatListViewModel : ObservableObject
         _folderService = folderService;
         _session = session;
         _contactApi = contactApi;
+        _realtime = realtime;
+        _activity = activity;
 
         Folders = [new ChatFolderViewModel(null) { IsSelected = true }];
         _selectedFolder = Folders[0];
+
+        // ViewModel — синглтон: подписки живут всё время работы приложения
+        _realtime.MessageReceived += OnMessageReceived;
+        _realtime.ChatRead += OnChatRead;
+        _realtime.Reconnected += OnReconnected;
+        _activity.ActiveChanged += OnAppActiveChanged;
     }
 
     // ── Папки чатов (#41) ─────────────────────────────────────────
@@ -359,10 +382,12 @@ public partial class ChatListViewModel : ObservableObject
                     RecipientPublicName = d.RecipientPublicName,
                     PictureUrl = d.PictureUrl,
                     UtcOffsetHours = _appSettings.UtcOffsetHours,
+                    UnreadCount = IsChatOnScreen(d.ChatId) ? 0 : d.UnreadCount,
                 })
                 .OrderByDescending(c => c.LastActive)
                 .ToList();
             ApplyFilter();
+            UpdateUnreadMarkers();
 
             foreach (var chat in _allChats.Where(c => !string.IsNullOrEmpty(c.PictureUrl)))
                 _ = LoadAvatarAsync(chat);
@@ -415,7 +440,9 @@ public partial class ChatListViewModel : ObservableObject
         ActiveChat?.Deactivate();
         vm.Initialize(chatId, chatName, contactUserId);
         vm.CloseRequested += CloseChat;
+        vm.MessagesLoaded += OnActiveChatMessagesLoaded;
         ActiveChat = vm;
+        UpdateUnreadMarkers();
 
         var preview = Chats.FirstOrDefault(c => c.ChatId == chatId);
         vm.ChatAvatar = preview?.Avatar;
@@ -441,6 +468,145 @@ public partial class ChatListViewModel : ObservableObject
         _foldersUserId = null;
         ResetFolders();
         ContactToDelete = null;
+        UpdateUnreadMarkers();
+    }
+
+    // ── Непрочитанные сообщения (#56) ─────────────────────────────
+    // Счётчик у каждого чата приходит с сервера (GetAllMyChats), растёт от входящих сообщений
+    // и сбрасывается событием ChatRead — его сервер шлёт всем устройствам пользователя,
+    // так прочитанное на одном устройстве гасит счётчики и маркеры на остальных.
+    // Чат считается прочитанным, только пока пользователь его действительно видит (IsChatOnScreen).
+
+    /// <summary>Есть ли непрочитанные хоть в одном чате — точка у «Чатов» в боковой панели.</summary>
+    [ObservableProperty] private bool _hasUnreadMessages;
+
+    /// <summary>Узкий режим (телефон): на экране либо список, либо чат. Выставляет ChatListView.</summary>
+    [ObservableProperty] private bool _isCompactLayout;
+
+    partial void OnIsCompactLayoutChanged(bool value) => UpdateUnreadMarkers();
+
+    /// <summary>
+    /// Раздел «Чаты» на экране, а не Контакты / Настройки. Выставляет ChatListView.
+    /// Возвращение в раздел заново загружает открытый чат, и после загрузки он отмечается прочитанным.
+    /// </summary>
+    public bool IsOnScreen { get; set; }
+
+    /// <summary>Пользователь видит этот чат: он открыт, раздел «Чаты» на экране и приложение активно.</summary>
+    private bool IsChatOnScreen(string chatId) =>
+        ActiveChat?.ChatId == chatId && IsOnScreen && _activity.IsActive;
+
+    private ChatPreviewViewModel? FindChat(string chatId) => _allChats.FirstOrDefault(c => c.ChatId == chatId);
+
+    private void SetUnreadCount(ChatPreviewViewModel chat, int count)
+    {
+        chat.UnreadCount = count;
+        UpdateUnreadMarkers();
+    }
+
+    /// <summary>
+    /// Число непрочитанных от сервера. У чата, который пользователь сейчас видит, счётчика нет:
+    /// всё, что в нём появляется, сразу отмечается прочитанным, а ответы на отметки могут прийти не по порядку.
+    /// </summary>
+    private void ApplyServerUnreadCount(string chatId, int count)
+    {
+        if (FindChat(chatId) is { } chat)
+            SetUnreadCount(chat, IsChatOnScreen(chatId) ? 0 : count);
+    }
+
+    private void UpdateUnreadMarkers()
+    {
+        HasUnreadMessages = _allChats.Any(c => c.HasUnread);
+
+        // На телефоне открытый чат закрывает список — о непрочитанных в других чатах говорит точка на «назад»
+        if (ActiveChat is { } active)
+            active.HasUnreadElsewhere = IsCompactLayout && _allChats.Any(c => c.HasUnread && c.ChatId != active.ChatId);
+    }
+
+    private void OnMessageReceived(string chatId, IEnumerable<string> recipients, string messageId)
+    {
+        // Своё сообщение (с этого или другого устройства) непрочитанным не бывает
+        var userId = _session.UserId;
+        if (string.IsNullOrEmpty(userId) || !recipients.Contains(userId)) return;
+
+        // SignalR вызывает обработчики не в UI-потоке
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (FindChat(chatId) is not { } chat)
+            {
+                // Новый собеседник или вернувшийся скрытый диалог — перечитываем список вместе со счётчиками
+                _ = LoadChatsAsync();
+                return;
+            }
+
+            if (IsChatOnScreen(chatId))
+                _ = MarkAsReadAsync(chatId, messageId);
+            else
+                SetUnreadCount(chat, chat.UnreadCount + 1);
+        });
+    }
+
+    private void OnChatRead(string chatId, int unreadCount) =>
+        Dispatcher.UIThread.Post(() => ApplyServerUnreadCount(chatId, unreadCount));
+
+    private void OnReconnected() =>
+        Dispatcher.UIThread.Post(() => _ = CatchUpAfterMissedEventsAsync());
+
+    private void OnActiveChatMessagesLoaded()
+    {
+        if (ActiveChat is { } active && IsChatOnScreen(active.ChatId) && active.LastMessageId is { } lastId)
+            _ = MarkAsReadAsync(active.ChatId, lastId);
+    }
+
+    private void OnAppActiveChanged(bool isActive)
+    {
+        if (isActive)
+            Dispatcher.UIThread.Post(() => _ = OnAppActivatedAsync());
+    }
+
+    private async Task OnAppActivatedAsync()
+    {
+        if (string.IsNullOrEmpty(_session.UserId)) return;
+
+        // Пока приложение было в фоне, связь могла оборваться насовсем — тогда события за это время потеряны
+        if (await _realtime.EnsureConnectedAsync())
+        {
+            await CatchUpAfterMissedEventsAsync();
+            return;
+        }
+
+        // Сообщения, пришедшие в открытый чат, пока окно было неактивно, пользователь видит только сейчас
+        if (ActiveChat is { } active && IsChatOnScreen(active.ChatId)
+            && FindChat(active.ChatId) is { HasUnread: true }
+            && active.LastMessageId is { } lastId)
+            await MarkAsReadAsync(active.ChatId, lastId);
+    }
+
+    /// <summary>Связь восстановилась после обрыва: перечитываем счётчики и историю открытого чата.</summary>
+    private async Task CatchUpAfterMissedEventsAsync()
+    {
+        if (string.IsNullOrEmpty(_session.UserId)) return;
+
+        await LoadChatsAsync();
+
+        // После загрузки истории MessagesLoaded отметит чат прочитанным, если пользователь его видит
+        if (ActiveChat is { } active && IsOnScreen)
+            await active.LoadMessagesAsync();
+    }
+
+    /// <summary>Отметить чат прочитанным до messageId: счётчик гаснет сразу, остаток уточняет сервер.</summary>
+    private async Task MarkAsReadAsync(string chatId, string messageId)
+    {
+        if (FindChat(chatId) is { } chat)
+            SetUnreadCount(chat, 0);
+
+        try
+        {
+            ApplyServerUnreadCount(chatId, await _messageApi.MarkAsReadAsync(messageId));
+        }
+        catch
+        {
+            // Нет сети или сервер ещё без отметок прочтения — на этом устройстве чат уже прочитан
+        }
     }
 
     // ── Публичное имя собеседника ─────────────────────────────────
@@ -522,6 +688,7 @@ public partial class ChatListViewModel : ObservableObject
                 await SaveFoldersAsync();
 
             ApplyFilter();
+            UpdateUnreadMarkers();
             ContactToDelete = null;
         }
         catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
