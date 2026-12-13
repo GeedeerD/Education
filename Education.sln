@@ -55,6 +55,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "dz_08.11.26_misha", "dz_08.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "dz-linq-06-12-26-misha", "dz-linq-06-12-26-misha\dz-linq-06-12-26-misha.csproj", "{DDCC3965-2034-445E-A637-955BA52D6AC2}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "poo13.12.26.mishail.cool.project.228", "poo13.12.26.mishail.cool.project.228\poo13.12.26.mishail.cool.project.228.csproj", "{43FD4DAB-22DA-4FFD-B0A0-6E1862726FE6}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -147,6 +149,10 @@ Global
 		{DDCC3965-2034-445E-A637-955BA52D6AC2}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{DDCC3965-2034-445E-A637-955BA52D6AC2}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{DDCC3965-2034-445E-A637-955BA52D6AC2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{43FD4DAB-22DA-4FFD-B0A0-6E1862726FE6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{43FD4DAB-22DA-4FFD-B0A0-6E1862726FE6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{43FD4DAB-22DA-4FFD-B0A0-6E1862726FE6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{43FD4DAB-22DA-4FFD-B0A0-6E1862726FE6}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
