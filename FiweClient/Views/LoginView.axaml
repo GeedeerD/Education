@@ -63,7 +63,7 @@
                                 HorizontalAlignment="Stretch"
                                 IsEnabled="{Binding !IsBusy}" />
 
-                        <ProgressBar IsIndeterminate="True"
+                        <ProgressBar IsIndeterminate="{Binding IsBusy}"
                                      IsVisible="{Binding IsBusy}"
                                      Height="3" MinHeight="3" />
                     </StackPanel>

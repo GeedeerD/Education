@@ -53,7 +53,7 @@
                 </Border>
 
                 <!-- Прогресс загрузки -->
-                <ProgressBar IsIndeterminate="True"
+                <ProgressBar IsIndeterminate="{Binding IsBusy}"
                              IsVisible="{Binding IsBusy}"
                              Height="3" />
 

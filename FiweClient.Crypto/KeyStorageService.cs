@@ -64,7 +64,7 @@ namespace FiweClient.Crypto
         {
             var userPassword = string.Empty;
             var salt = GenerateSalt();
-            var encryptionKey = DeriveKey(userPassword, salt);
+            var encryptionKey = await Task.Run(() => DeriveKey(userPassword, salt));
 
             var payload = new KeystorePayload
             {
@@ -102,7 +102,7 @@ namespace FiweClient.Crypto
                 Buffer.BlockCopy(fileContent, 0, salt, 0, SaltSize);
                 Buffer.BlockCopy(fileContent, SaltSize, encrypted, 0, encrypted.Length);
 
-                var encryptionKey = DeriveKey(userPassword, salt);
+                var encryptionKey = await Task.Run(() => DeriveKey(userPassword, salt));
                 var json = Encoding.UTF8.GetString(DecryptData(encrypted, encryptionKey));
 
                 var payload = JsonSerializer.Deserialize<KeystorePayload>(json)!;
@@ -126,6 +126,7 @@ namespace FiweClient.Crypto
         /// <summary>
         /// PBKDF2-SHA256: из пароля пользователя получаем ключ для AES.
         /// 100_000 итераций делают брутфорс вычислительно дорогим.
+        /// На телефоне это доли секунды, поэтому вызывать только через Task.Run, не в UI-потоке.
         /// </summary>
         private static byte[] DeriveKey(string password, byte[] salt)
         {

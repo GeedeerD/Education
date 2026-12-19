@@ -51,7 +51,7 @@
                 <TextBlock Classes="caption"
                            Text="Публичное имя задаётся в настройках профиля и отличается от логина." />
 
-                <ProgressBar IsIndeterminate="True"
+                <ProgressBar IsIndeterminate="{Binding IsBusy}"
                              IsVisible="{Binding IsBusy}"
                              Height="3" MinHeight="3" />
 

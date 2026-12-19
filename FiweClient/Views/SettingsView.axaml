@@ -88,7 +88,7 @@
                                                FontWeight="SemiBold"
                                                TextTrimming="CharacterEllipsis" />
                                     <TextBlock Classes="caption" Text="Логин аккаунта" />
-                                    <ProgressBar IsIndeterminate="True"
+                                    <ProgressBar IsIndeterminate="{Binding IsAvatarBusy}"
                                                  IsVisible="{Binding IsAvatarBusy}"
                                                  Height="2" MinHeight="2"
                                                  Margin="0,4,0,0" />
@@ -132,7 +132,7 @@
                                             Margin="8,0,0,0"
                                             IsEnabled="{Binding !IsBusy}" />
                                 </Grid>
-                                <ProgressBar IsIndeterminate="True"
+                                <ProgressBar IsIndeterminate="{Binding IsBusy}"
                                              IsVisible="{Binding IsBusy}"
                                              Height="2" MinHeight="2" />
                             </StackPanel>

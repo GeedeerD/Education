@@ -23,6 +23,7 @@ public class MainActivity : AvaloniaMainActivity<App>
 {
     private const int QrRequestCode = 2001;
     private TaskCompletionSource<string?>? _qrTcs;
+    private SystemBarsHelper? _systemBars;
 
     protected override AppBuilder CustomizeAppBuilder(AppBuilder builder)
     {
@@ -45,6 +46,7 @@ public class MainActivity : AvaloniaMainActivity<App>
             Log.Debug("FIWE", "=== Calling base.OnCreate ===");
             base.OnCreate(savedInstanceState);
             Window?.SetSoftInputMode(SoftInput.AdjustResize);
+            _systemBars = SystemBarsHelper.Attach(this);
 
             // Регистрируем мост для QR-сканера
             QrScanBridge.ScanFunc = StartQrScanAsync;
@@ -56,6 +58,13 @@ public class MainActivity : AvaloniaMainActivity<App>
             Log.Error("FIWE", $"=== OnCreate CRASH: {ex} ===");
             throw;
         }
+    }
+
+    protected override void OnDestroy()
+    {
+        _systemBars?.Detach();
+        _systemBars = null;
+        base.OnDestroy();
     }
 
     private Task<string?> StartQrScanAsync()
