@@ -25,7 +25,7 @@ dotnet build FiweClient/FiweClient.sln
 dotnet run --project FiweClient/FiweClient.App.csproj
 
 # Build for Android (produces .apk via FiweClient.Droid)
-dotnet build FiweClient.Droid/FiweClient.Droid.csproj -f net8.0-android
+dotnet build FiweClient.Droid/FiweClient.Droid.csproj -f net10.0-android
 
 # Build a specific educational project
 dotnet build <ProjectFolder>/<Project>.csproj
@@ -58,7 +58,7 @@ MongoDB queries instead of mocks. Follow the existing Arrange / Action / Assert 
 - **API base URL**: `https://fiwe-api-dgabh9axgnhagqhg.italynorth-01.azurewebsites.net/`
 
 ### Project Split: Desktop vs Android
-`FiweClient.App.csproj` targets `net8.0` (desktop) and `net8.0-android`. `Program.cs` is compiled only for `net8.0`. `FiweClient.Droid` is the Android-specific executable entry point that references `FiweClient.App`.
+`FiweClient.App.csproj` targets `net8.0` (desktop) and `net10.0-android`. `Program.cs` is compiled only for `net8.0`. `FiweClient.Droid` is the Android-specific executable entry point that references `FiweClient.App`.
 
 In `App.OnFrameworkInitializationCompleted`:
 - `IClassicDesktopStyleApplicationLifetime` → creates `MainWindow` (desktop)

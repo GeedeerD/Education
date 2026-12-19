@@ -236,7 +236,7 @@ dotnet build FiweClient/FiweClient.sln
 dotnet run --project FiweClient/FiweClient.App.csproj
 
 # Android APK
-dotnet build FiweClient.Droid/FiweClient.Droid.csproj -f net8.0-android
+dotnet build FiweClient.Droid/FiweClient.Droid.csproj -f net10.0-android
 ```
 
 Тестов нет. Проверка — ручная через запуск приложения.
