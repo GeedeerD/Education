@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 17
-VisualStudioVersion = 17.12.35527.113
+# Visual Studio Version 18
+VisualStudioVersion = 18.13.12514.329 stable
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "sea-battle", "sea-battle\sea-battle.csproj", "{464C9EBF-4CD7-402C-B1C8-331A7D89DF11}"
 EndProject
@@ -50,6 +50,8 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FiweClient.App", "FiweClient\FiweClient.App.csproj", "{4870B1B3-C584-5F5F-77F4-2A99E68DBA14}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FiweClient.Droid", "FiweClient.Droid\FiweClient.Droid.csproj", "{EFCEB731-7C74-5DE6-46CA-1565B0AD4ABE}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NewYearTree", "NewYearTree\NewYearTree.csproj", "{D0A92B87-735C-4FA4-B06A-2321D1231F5B}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -135,6 +137,10 @@ Global
 		{EFCEB731-7C74-5DE6-46CA-1565B0AD4ABE}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{EFCEB731-7C74-5DE6-46CA-1565B0AD4ABE}.Release|Any CPU.Build.0 = Release|Any CPU
 		{EFCEB731-7C74-5DE6-46CA-1565B0AD4ABE}.Release|Any CPU.Deploy.0 = Release|Any CPU
+		{D0A92B87-735C-4FA4-B06A-2321D1231F5B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D0A92B87-735C-4FA4-B06A-2321D1231F5B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D0A92B87-735C-4FA4-B06A-2321D1231F5B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D0A92B87-735C-4FA4-B06A-2321D1231F5B}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

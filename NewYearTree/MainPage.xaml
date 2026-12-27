@@ -1,0 +1,71 @@
+﻿<ContentPage x:Class="NewYearTree.MainPage"
+             Title="Умная ёлка"
+             Shell.NavBarIsVisible="False"
+             BackgroundColor="#0B1026">
+
+    <ContentPage.Resources>
+        <Style TargetType="Label">
+            <Setter Property="TextColor" Value="#E8EAF6" />
+            <Setter Property="FontSize" Value="15" />
+        </Style>
+        <Style x:Key="SectionHeader" TargetType="Label">
+            <Setter Property="TextColor" Value="#FFD54F" />
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="Margin" Value="0,12,0,0" />
+        </Style>
+        <Style TargetType="RadioButton">
+            <Setter Property="TextColor" Value="#E8EAF6" />
+        </Style>
+    </ContentPage.Resources>
+
+    <!-- На широком экране пульт справа, на узком (телефон) — снизу: см. OnSizeAllocated -->
+    <Grid x:Name="RootGrid" ColumnDefinitions="*,320" RowDefinitions="3*,0">
+
+        <!-- Ёлка с обратным отсчётом -->
+        <Grid RowDefinitions="Auto,*,Auto" Padding="12" RowSpacing="8">
+            <Label x:Name="CountdownLabel"
+                   FontSize="24"
+                   FontAttributes="Bold"
+                   TextColor="#FFD54F"
+                   HorizontalTextAlignment="Center" />
+
+            <GraphicsView x:Name="TreeCanvas"
+                          Grid.Row="1"
+                          StartInteraction="OnTreeTouched" />
+
+            <Label x:Name="StatusLabel"
+                   Grid.Row="2"
+                   TextColor="#B0BEC5"
+                   HorizontalTextAlignment="Center" />
+        </Grid>
+
+        <!-- Пульт управления -->
+        <ScrollView x:Name="ControlPanel" Grid.Column="1" BackgroundColor="#121A3A">
+            <VerticalStackLayout Padding="20" Spacing="8">
+
+                <Label Text="Гирлянда" Style="{StaticResource SectionHeader}" Margin="0" />
+                <Button x:Name="PowerButton" Text="Включить гирлянду" Clicked="OnPowerClicked" />
+
+                <Label Text="Режим" />
+                <RadioButton x:Name="BlinkRadio" GroupName="GarlandMode" Content="Все мигают вместе" />
+                <RadioButton x:Name="RunningRadio" GroupName="GarlandMode" Content="Бегущий огонёк" />
+                <RadioButton x:Name="RandomRadio" GroupName="GarlandMode" Content="Случайные цвета" />
+
+                <Label x:Name="SpeedLabel" />
+                <Slider x:Name="SpeedSlider" Minimum="1" Maximum="10" Value="5" />
+
+                <Label Text="Игрушки" Style="{StaticResource SectionHeader}" />
+                <Label x:Name="SelectedColorLabel" />
+                <HorizontalStackLayout x:Name="ColorPalette" Spacing="6" />
+                <Button x:Name="UndoButton" Text="Отменить" Clicked="OnUndoClicked" />
+
+                <Label Text="Праздник" Style="{StaticResource SectionHeader}" />
+                <Label Text="В полночь 1 января на небе начнётся салют. Проверить, как он сработает, можно заранее:" />
+                <Button Text="Полночь через 10 секунд" Clicked="OnTestMidnightClicked" />
+
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+
+</ContentPage>
