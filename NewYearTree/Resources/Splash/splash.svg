@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!--
+    Заставка при запуске: та же ёлка, что и на иконке. Фон — цвет Color у MauiSplashScreen в .csproj.
+    Всё нарисованное помещается в круг радиусом ~135 вокруг центра (228, 228) —
+    на Android 12+ система показывает заставку как раз внутри такого круга.
+-->
+<svg width="456" height="456" viewBox="0 0 456 456" version="1.1" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+        <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0" stop-color="#FFD54F" stop-opacity="0.7" />
+            <stop offset="1" stop-color="#FFD54F" stop-opacity="0" />
+        </radialGradient>
+    </defs>
+
+    <!-- снег и ствол -->
+    <ellipse cx="228" cy="344" rx="62" ry="11" fill="#E3ECFA" />
+    <rect x="211" y="300" width="34" height="44" rx="4" fill="#6D4C41" />
+
+    <!-- нижний ярус -->
+    <polygon points="228,205 336,308 120,308" fill="#1B6B32" />
+    <polygon points="228,205 228,308 120,308" fill="#2E8B47" />
+    <polygon points="228,205 336,308 120,308" fill="none" stroke="#0F4720" stroke-width="3" stroke-linejoin="round" />
+    <line x1="132" y1="306" x2="324" y2="306" stroke="#E3ECFA" stroke-width="7" stroke-linecap="round" />
+
+    <!-- средний ярус -->
+    <polygon points="228,158 308,250 148,250" fill="#1B6B32" />
+    <polygon points="228,158 228,250 148,250" fill="#2E8B47" />
+    <polygon points="228,158 308,250 148,250" fill="none" stroke="#0F4720" stroke-width="3" stroke-linejoin="round" />
+    <line x1="160" y1="248" x2="296" y2="248" stroke="#E3ECFA" stroke-width="7" stroke-linecap="round" />
+
+    <!-- верхний ярус -->
+    <polygon points="228,118 280,190 176,190" fill="#1B6B32" />
+    <polygon points="228,118 228,190 176,190" fill="#2E8B47" />
+    <polygon points="228,118 280,190 176,190" fill="none" stroke="#0F4720" stroke-width="3" stroke-linejoin="round" />
+    <line x1="187" y1="188" x2="269" y2="188" stroke="#E3ECFA" stroke-width="7" stroke-linecap="round" />
+
+    <!-- шарики: цвет + блик -->
+    <circle cx="214" cy="174" r="10" fill="#E53935" />
+    <circle cx="198" cy="224" r="10" fill="#1E88E5" />
+    <circle cx="254" cy="230" r="10" fill="#FFC107" />
+    <circle cx="182" cy="288" r="10" fill="#EC407A" />
+    <circle cx="230" cy="274" r="10" fill="#CFD8DC" />
+    <circle cx="276" cy="290" r="10" fill="#E53935" />
+    <g fill="#FFFFFF" fill-opacity="0.7">
+        <circle cx="210.5" cy="170.5" r="3" />
+        <circle cx="194.5" cy="220.5" r="3" />
+        <circle cx="250.5" cy="226.5" r="3" />
+        <circle cx="178.5" cy="284.5" r="3" />
+        <circle cx="226.5" cy="270.5" r="3" />
+        <circle cx="272.5" cy="286.5" r="3" />
+    </g>
+
+    <!-- звезда со свечением -->
+    <circle cx="228" cy="120" r="50" fill="url(#glow)" />
+    <polygon points="228,94 234.47,111.1 252.73,111.97 238.46,123.4 243.28,141.03 228,131 212.72,141.03 217.54,123.4 203.27,111.97 221.53,111.1"
+             fill="#FFD54F" stroke="#FF8F00" stroke-width="3" stroke-linejoin="round" />
+</svg>
